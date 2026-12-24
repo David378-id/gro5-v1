@@ -3,6 +3,7 @@
 #include "raymath.h"
 #include <cmath>
 #include <vector>
+#include "updater.h"
 
 struct Building {
     Vector3 pos;
@@ -85,6 +86,7 @@ int main(void) {
 
     // Rezim kamery: 0 = Blizka (3. osoba), 1 = Daleka, 2 = 1. osoba
     int camMode = 0;
+    std::string updateStatus = "Stiskni U pro kontrolu aktualizaci";
 
     Camera3D camera = { 0 };
     camera.up = { 0.0f, 1.0f, 0.0f };
@@ -95,6 +97,7 @@ int main(void) {
         float dt = GetFrameTime();
 
         // Prepinani kamery klavesou C
+        if (IsKeyPressed(KEY_U)) { updateStatus = CheckForUpdates(); }
         if (IsKeyPressed(KEY_C)) {
             camMode = (camMode + 1) % 3;
         }
@@ -252,6 +255,7 @@ int main(void) {
                            : "PESKY: W/S chuze, A/D otaceni, SHIFT beh, E nastoupit, C kamera",
                      20, 52, 18, DARKBLUE);
             DrawText(TextFormat("Kamera: %s", camName), 20, 78, 18, DARKGREEN);
+            DrawText(updateStatus.c_str(), 820, 20, 18, DARKGRAY);
 
             // Minimapa vlevo dole
             int mapX = 30, mapY = 540, mapSize = 150;
