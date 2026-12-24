@@ -2,10 +2,45 @@
 #include "rlgl.h"
 #include "raymath.h"
 #include <cmath>
+#include <vector>
+
+struct Building {
+    Vector3 pos;
+    Vector3 size;
+    Color color;
+};
+
+// Vytvori BoundingBox (neviditelnou krabici pro kolize) z pozice a velikosti budovy
+BoundingBox GetBuildingBox(const Building& b) {
+    return {
+        { b.pos.x - b.size.x * 0.5f, b.pos.y - b.size.y * 0.5f, b.pos.z - b.size.z * 0.5f },
+        { b.pos.x + b.size.x * 0.5f, b.pos.y + b.size.y * 0.5f, b.pos.z + b.size.z * 0.5f }
+    };
+}
+
+// Zkontroluje, zda objekt na pozici `pos` s polomerem `radius` nenarazi do zadne budovy
+bool CheckCollisionWithBuildings(Vector3 pos, float radius, const std::vector<Building>& buildings) {
+    for (const auto& b : buildings) {
+        if (CheckCollisionBoxSphere(GetBuildingBox(b), pos, radius)) {
+            return true;
+        }
+    }
+    return false;
+}
 
 int main(void) {
     InitWindow(1280, 720, "GRO 5 v1 - Open World Prototype");
     SetTargetFPS(60);
+
+    // Seznam budov (pozice, velikost, barva)
+    std::vector<Building> buildings = {
+        { {  22.0f, 10.0f,  22.0f }, { 14.0f, 20.0f, 14.0f }, LIGHTGRAY },
+        { { -24.0f, 14.0f,  20.0f }, { 16.0f, 28.0f, 12.0f }, { 180, 120, 80, 255 } },
+        { {  25.0f,  8.0f, -24.0f }, { 18.0f, 16.0f, 14.0f }, { 90, 120, 150, 255 } },
+        { { -22.0f, 18.0f, -26.0f }, { 14.0f, 36.0f, 14.0f }, { 140, 140, 160, 255 } },
+        { {  22.0f,  6.0f,  52.0f }, { 12.0f, 12.0f, 18.0f }, BEIGE },
+        { { -22.0f, 11.0f, -58.0f }, { 16.0f, 22.0f, 16.0f }, { 110, 100, 95, 255 } }
+    };
 
     // Hrac (pohyb pesky)
     Vector3 playerPos = { 0.0f, 1.0f, 6.0f };
@@ -38,8 +73,11 @@ int main(void) {
             if (!inCar && Vector3Distance(playerPos, carPos) < 4.5f) {
                 inCar = true;
             } else if (inCar) {
-                inCar = false;
-                playerPos = { carPos.x - cosf(carAngle) * 2.5f, 1.0f, carPos.z + sinf(carAngle) * 2.5f };
+                Vector3 exitPos = { carPos.x - cosf(carAngle) * 2.5f, 1.0f, carPos.z + sinf(carAngle) * 2.5f };
+                if (!CheckCollisionWithBuildings(exitPos, 0.6f, buildings)) {
+                    inCar = false;
+                    playerPos = exitPos;
+                }
             }
         }
 
@@ -57,8 +95,17 @@ int main(void) {
                 if (IsKeyDown(KEY_D)) carAngle -= 2.2f * dt * turnDir;
             }
 
-            carPos.x += sinf(carAngle) * carSpeed * dt;
-            carPos.z += cosf(carAngle) * carSpeed * dt;
+            // Vypocet nove pozice auta a kontrola kolize
+            Vector3 nextCarPos = carPos;
+            nextCarPos.x += sinf(carAngle) * carSpeed * dt;
+            nextCarPos.z += cosf(carAngle) * carSpeed * dt;
+
+            if (!CheckCollisionWithBuildings(nextCarPos, 1.8f, buildings)) {
+                carPos = nextCarPos;
+            } else {
+                // Pri narazu do budovy se auto zastavi
+                carSpeed = 0.0f;
+            }
             playerPos = carPos;
 
             // Vypocet kamery podle rezimu (v aute)
@@ -71,7 +118,6 @@ int main(void) {
                 camera.position = Vector3Lerp(camera.position, Vector3Add(carPos, offset), 0.15f);
                 camera.target = Vector3Add(carPos, { 0.0f, 1.0f, 0.0f });
             } else {
-                // 1. osoba (z kapoty / interieru)
                 Vector3 offset = { sinf(carAngle) * 1.2f, 1.4f, cosf(carAngle) * 1.2f };
                 Vector3 lookAhead = { sinf(carAngle) * 15.0f, 1.2f, cosf(carAngle) * 15.0f };
                 camera.position = Vector3Add(carPos, offset);
@@ -83,13 +129,19 @@ int main(void) {
             if (IsKeyDown(KEY_A)) playerAngle += 2.8f * dt;
             if (IsKeyDown(KEY_D)) playerAngle -= 2.8f * dt;
 
+            Vector3 nextPlayerPos = playerPos;
             if (IsKeyDown(KEY_W)) {
-                playerPos.x += sinf(playerAngle) * moveSpeed * dt;
-                playerPos.z += cosf(playerAngle) * moveSpeed * dt;
+                nextPlayerPos.x += sinf(playerAngle) * moveSpeed * dt;
+                nextPlayerPos.z += cosf(playerAngle) * moveSpeed * dt;
             }
             if (IsKeyDown(KEY_S)) {
-                playerPos.x -= sinf(playerAngle) * moveSpeed * dt * 0.7f;
-                playerPos.z -= cosf(playerAngle) * moveSpeed * dt * 0.7f;
+                nextPlayerPos.x -= sinf(playerAngle) * moveSpeed * dt * 0.7f;
+                nextPlayerPos.z -= cosf(playerAngle) * moveSpeed * dt * 0.7f;
+            }
+
+            // Kontrola kolize pro hrace
+            if (!CheckCollisionWithBuildings(nextPlayerPos, 0.6f, buildings)) {
+                playerPos = nextPlayerPos;
             }
 
             // Vypocet kamery podle rezimu (pesky)
@@ -102,7 +154,6 @@ int main(void) {
                 camera.position = Vector3Lerp(camera.position, Vector3Add(playerPos, offset), 0.15f);
                 camera.target = Vector3Add(playerPos, { 0.0f, 1.2f, 0.0f });
             } else {
-                // 1. osoba (z oci hrace)
                 Vector3 offset = { 0.0f, 0.9f, 0.0f };
                 Vector3 lookAhead = { sinf(playerAngle) * 10.0f, 0.8f, cosf(playerAngle) * 10.0f };
                 camera.position = Vector3Add(playerPos, offset);
@@ -126,13 +177,11 @@ int main(void) {
                     DrawCube({ (float)i, 0.05f, 0.0f }, 4.0f, 0.02f, 0.3f, YELLOW);
                 }
 
-                // Mestske budovy
-                DrawCube({ 22.0f, 10.0f, 22.0f }, 14.0f, 20.0f, 14.0f, LIGHTGRAY);
-                DrawCube({ -24.0f, 14.0f, 20.0f }, 16.0f, 28.0f, 12.0f, { 180, 120, 80, 255 });
-                DrawCube({ 25.0f, 8.0f, -24.0f }, 18.0f, 16.0f, 14.0f, { 90, 120, 150, 255 });
-                DrawCube({ -22.0f, 18.0f, -26.0f }, 14.0f, 36.0f, 14.0f, { 140, 140, 160, 255 });
-                DrawCube({ 22.0f, 6.0f, 52.0f }, 12.0f, 12.0f, 18.0f, BEIGE);
-                DrawCube({ -22.0f, 11.0f, -58.0f }, 16.0f, 22.0f, 16.0f, { 110, 100, 95, 255 });
+                // Vykresleni vsech budov ze seznamu
+                for (const auto& b : buildings) {
+                    DrawCube(b.pos, b.size.x, b.size.y, b.size.z, b.color);
+                    DrawCubeWires(b.pos, b.size.x, b.size.y, b.size.z, DARKGRAY);
+                }
 
                 // Auto
                 rlPushMatrix();
