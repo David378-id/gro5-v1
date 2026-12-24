@@ -28,18 +28,49 @@ bool CheckCollisionWithBuildings(Vector3 pos, float radius, const std::vector<Bu
     return false;
 }
 
+// Vykresli poulicni lampu na dane pozici a s danou rotaci (uhel v stupnich)
+void DrawStreetLamp(Vector3 pos, float rotationDeg) {
+    rlPushMatrix();
+        rlTranslatef(pos.x, pos.y, pos.z);
+        rlRotatef(rotationDeg, 0.0f, 1.0f, 0.0f);
+        // Sloup
+        DrawCube({ 0.0f, 3.0f, 0.0f }, 0.25f, 6.0f, 0.25f, DARKGRAY);
+        // Rameno smerem do silnice
+        DrawCube({ 0.0f, 5.9f, 0.8f }, 0.2f, 0.2f, 1.8f, DARKGRAY);
+        // Svítidlo
+        DrawCube({ 0.0f, 5.75f, 1.5f }, 0.5f, 0.15f, 0.8f, YELLOW);
+    rlPopMatrix();
+}
+
 int main(void) {
     InitWindow(1280, 720, "GRO 5 v1 - Open World Prototype");
     SetTargetFPS(60);
 
-    // Seznam budov (pozice, velikost, barva)
+    // Rozsireny seznam budov (pozice, velikost, barva) - vsechny maji kolize
     std::vector<Building> buildings = {
+        // Severo-vychodni ctvrt
         { {  22.0f, 10.0f,  22.0f }, { 14.0f, 20.0f, 14.0f }, LIGHTGRAY },
-        { { -24.0f, 14.0f,  20.0f }, { 16.0f, 28.0f, 12.0f }, { 180, 120, 80, 255 } },
-        { {  25.0f,  8.0f, -24.0f }, { 18.0f, 16.0f, 14.0f }, { 90, 120, 150, 255 } },
-        { { -22.0f, 18.0f, -26.0f }, { 14.0f, 36.0f, 14.0f }, { 140, 140, 160, 255 } },
         { {  22.0f,  6.0f,  52.0f }, { 12.0f, 12.0f, 18.0f }, BEIGE },
-        { { -22.0f, 11.0f, -58.0f }, { 16.0f, 22.0f, 16.0f }, { 110, 100, 95, 255 } }
+        { {  24.0f, 15.0f,  84.0f }, { 16.0f, 30.0f, 16.0f }, { 120, 140, 160, 255 } },
+        { {  52.0f,  9.0f,  22.0f }, { 18.0f, 18.0f, 12.0f }, { 190, 150, 110, 255 } },
+
+        // Severo-zapadni ctvrt
+        { { -24.0f, 14.0f,  20.0f }, { 16.0f, 28.0f, 12.0f }, { 180, 120, 80, 255 } },
+        { { -24.0f,  8.0f,  48.0f }, { 14.0f, 16.0f, 16.0f }, { 150, 160, 150, 255 } },
+        { { -22.0f, 12.0f,  82.0f }, { 16.0f, 24.0f, 14.0f }, { 170, 100, 100, 255 } },
+        { { -54.0f, 11.0f,  24.0f }, { 18.0f, 22.0f, 16.0f }, { 130, 130, 150, 255 } },
+
+        // Jiho-vychodni ctvrt
+        { {  25.0f,  8.0f, -24.0f }, { 18.0f, 16.0f, 14.0f }, { 90, 120, 150, 255 } },
+        { {  24.0f, 14.0f, -56.0f }, { 14.0f, 28.0f, 18.0f }, { 160, 140, 120, 255 } },
+        { {  22.0f,  7.0f, -86.0f }, { 16.0f, 14.0f, 14.0f }, { 190, 190, 175, 255 } },
+        { {  56.0f, 13.0f, -24.0f }, { 16.0f, 26.0f, 16.0f }, { 100, 110, 130, 255 } },
+
+        // Jiho-zapadni ctvrt
+        { { -22.0f, 18.0f, -26.0f }, { 14.0f, 36.0f, 14.0f }, { 140, 140, 160, 255 } },
+        { { -22.0f, 11.0f, -58.0f }, { 16.0f, 22.0f, 16.0f }, { 110, 100, 95, 255 } },
+        { { -24.0f,  6.0f, -88.0f }, { 14.0f, 12.0f, 16.0f }, { 180, 160, 140, 255 } },
+        { { -54.0f,  9.0f, -24.0f }, { 16.0f, 18.0f, 14.0f }, { 130, 150, 140, 255 } }
     };
 
     // Hrac (pohyb pesky)
@@ -82,7 +113,6 @@ int main(void) {
         }
 
         if (inCar) {
-            // Rizeni auta
             if (IsKeyDown(KEY_W)) carSpeed += 18.0f * dt;
             else if (IsKeyDown(KEY_S)) carSpeed -= 14.0f * dt;
             else carSpeed *= 0.96f;
@@ -95,7 +125,6 @@ int main(void) {
                 if (IsKeyDown(KEY_D)) carAngle -= 2.2f * dt * turnDir;
             }
 
-            // Vypocet nove pozice auta a kontrola kolize
             Vector3 nextCarPos = carPos;
             nextCarPos.x += sinf(carAngle) * carSpeed * dt;
             nextCarPos.z += cosf(carAngle) * carSpeed * dt;
@@ -103,12 +132,10 @@ int main(void) {
             if (!CheckCollisionWithBuildings(nextCarPos, 1.8f, buildings)) {
                 carPos = nextCarPos;
             } else {
-                // Pri narazu do budovy se auto zastavi
                 carSpeed = 0.0f;
             }
             playerPos = carPos;
 
-            // Vypocet kamery podle rezimu (v aute)
             if (camMode == 0) {
                 Vector3 offset = { sinf(carAngle) * -9.0f, 4.2f, cosf(carAngle) * -9.0f };
                 camera.position = Vector3Lerp(camera.position, Vector3Add(carPos, offset), 0.15f);
@@ -124,7 +151,6 @@ int main(void) {
                 camera.target = Vector3Add(carPos, lookAhead);
             }
         } else {
-            // Chuze pesky
             float moveSpeed = IsKeyDown(KEY_LEFT_SHIFT) ? 10.0f : 5.5f;
             if (IsKeyDown(KEY_A)) playerAngle += 2.8f * dt;
             if (IsKeyDown(KEY_D)) playerAngle -= 2.8f * dt;
@@ -139,12 +165,10 @@ int main(void) {
                 nextPlayerPos.z -= cosf(playerAngle) * moveSpeed * dt * 0.7f;
             }
 
-            // Kontrola kolize pro hrace
             if (!CheckCollisionWithBuildings(nextPlayerPos, 0.6f, buildings)) {
                 playerPos = nextPlayerPos;
             }
 
-            // Vypocet kamery podle rezimu (pesky)
             if (camMode == 0) {
                 Vector3 offset = { sinf(playerAngle) * -6.0f, 3.2f, cosf(playerAngle) * -6.0f };
                 camera.position = Vector3Lerp(camera.position, Vector3Add(playerPos, offset), 0.15f);
@@ -165,19 +189,36 @@ int main(void) {
             ClearBackground({ 110, 180, 240, 255 });
 
             BeginMode3D(camera);
+                // Zakladni zeme (trava)
                 DrawPlane({ 0.0f, 0.0f, 0.0f }, { 300.0f, 300.0f }, { 60, 110, 60, 255 });
 
+                // Chodniky kolem silnic (svetle sedi, mirne vyvysene nad silnici)
+                DrawCube({ 0.0f, 0.05f, 0.0f }, 19.0f, 0.1f, 240.0f, { 180, 180, 180, 255 });
+                DrawCube({ 0.0f, 0.05f, 0.0f }, 240.0f, 0.1f, 19.0f, { 180, 180, 180, 255 });
+
                 // Silnice (krizovatka)
-                DrawCube({ 0.0f, 0.02f, 0.0f }, 12.0f, 0.05f, 240.0f, DARKGRAY);
-                DrawCube({ 0.0f, 0.02f, 0.0f }, 240.0f, 0.05f, 12.0f, DARKGRAY);
+                DrawCube({ 0.0f, 0.07f, 0.0f }, 12.0f, 0.05f, 240.0f, DARKGRAY);
+                DrawCube({ 0.0f, 0.07f, 0.0f }, 240.0f, 0.05f, 12.0f, DARKGRAY);
 
                 // Pruhy na silnici
                 for (int i = -100; i <= 100; i += 10) {
-                    DrawCube({ 0.0f, 0.05f, (float)i }, 0.3f, 0.02f, 4.0f, YELLOW);
-                    DrawCube({ (float)i, 0.05f, 0.0f }, 4.0f, 0.02f, 0.3f, YELLOW);
+                    if (abs(i) < 10) continue; // Nechat volnou krizovatku
+                    DrawCube({ 0.0f, 0.10f, (float)i }, 0.3f, 0.02f, 4.0f, YELLOW);
+                    DrawCube({ (float)i, 0.10f, 0.0f }, 4.0f, 0.02f, 0.3f, YELLOW);
                 }
 
-                // Vykresleni vsech budov ze seznamu
+                // Poulicni lampy podel obou silnic
+                for (int i = -100; i <= 100; i += 24) {
+                    if (abs(i) < 12) continue;
+                    // Podel osy Z
+                    DrawStreetLamp({  7.5f, 0.1f, (float)i }, -90.0f);
+                    DrawStreetLamp({ -7.5f, 0.1f, (float)i },  90.0f);
+                    // Podel osy X
+                    DrawStreetLamp({ (float)i, 0.1f,  7.5f }, 180.0f);
+                    DrawStreetLamp({ (float)i, 0.1f, -7.5f },   0.0f);
+                }
+
+                // Vykresleni vsech budov
                 for (const auto& b : buildings) {
                     DrawCube(b.pos, b.size.x, b.size.y, b.size.z, b.color);
                     DrawCubeWires(b.pos, b.size.x, b.size.y, b.size.z, DARKGRAY);
